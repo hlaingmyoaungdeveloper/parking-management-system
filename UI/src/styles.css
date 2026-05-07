@@ -1,0 +1,11 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  @apply bg-app-bg text-slate-100;
+}
+
+.glass {
+  @apply bg-app-panel/55 border border-cyan-400/20 backdrop-blur-xl shadow-glass;
+}
