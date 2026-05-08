@@ -9,3 +9,29 @@ body {
 .glass {
   @apply bg-app-panel/55 border border-cyan-400/20 backdrop-blur-xl shadow-glass;
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-ticket, .print-ticket * {
+    visibility: visible;
+  }
+  .print-ticket {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: white !important;
+    color: black !important;
+    padding: 2rem;
+    border: none !important;
+  }
+  .print-ticket img {
+    filter: none !important;
+    border: 1px solid #eee !important;
+  }
+  .print-ticket button, .print-ticket a {
+    display: none !important;
+  }
+}

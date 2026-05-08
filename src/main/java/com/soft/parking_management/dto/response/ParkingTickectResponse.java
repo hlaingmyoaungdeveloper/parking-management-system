@@ -19,4 +19,5 @@ public class ParkingTickectResponse {
     private Double parkingFees;
     private String qr;
     private Status status;
+    private boolean isUsed;
 }

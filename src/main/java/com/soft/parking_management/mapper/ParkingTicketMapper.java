@@ -18,6 +18,7 @@ public class ParkingTicketMapper {
         response.setExitTime(parkingTicket.getExitTime());
         response.setParkingFees(parkingTicket.getParkingFees());
         response.setQr(parkingTicket.getQr());
+        response.setUsed(parkingTicket.isUsed());
         response.setStatus(parkingTicket.getStatus());
         return response;
     }
@@ -28,6 +29,7 @@ public class ParkingTicketMapper {
         entity.setVehicleType(request.getVehicleType());
         entity.setStatus(Status.PENDING);
         entity.setEntryTime(LocalDateTime.now());
+        entity.setUsed(false);
         return entity;
     }
 }

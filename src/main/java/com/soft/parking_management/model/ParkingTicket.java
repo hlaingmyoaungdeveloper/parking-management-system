@@ -43,6 +43,8 @@ public class ParkingTicket {
     @Enumerated(EnumType.ORDINAL)
     private Status status;
 
+    private boolean isUsed;
+
     private String qr;
 
 }
