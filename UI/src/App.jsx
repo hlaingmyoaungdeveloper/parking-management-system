@@ -5,13 +5,11 @@ import { motion } from "framer-motion";
 import Dashboard from "./pages/Dashboard";
 import Entry from "./pages/Entry";
 import History from "./pages/History";
-import TicketById from "./pages/TicketById";
 import QrScanner from "./pages/QrScanner";
 
 const items = [
   ["Dashboard", "/"],
   ["All Tickets", "/tickets"],
-  ["Get Ticket By ID", "/ticket-id"],
   ["Vehicle Entry", "/entry"],
   ["QR Scanner", "/scanner"]
 ];
@@ -53,7 +51,6 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/tickets" element={<History />} />
-              <Route path="/ticket-id" element={<TicketById />} />
               <Route path="/entry" element={<Entry />} />
               <Route path="/scanner" element={<QrScanner />} />
             </Routes>

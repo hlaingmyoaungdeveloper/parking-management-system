@@ -5,6 +5,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
 import org.springframework.stereotype.Service;
 
 import com.soft.parking_management.dto.request.ParkingTicketRequest;
@@ -37,11 +42,15 @@ public class ParkingServiceImpl implements ParkingService {
     }
 
     @Override
-    public List<ParkingTickectResponse> getAllParkings() {
-        return parkingRepository.findAll()
-                .stream()
-                .map(ParkingTicketMapper::toDTO)
-                .toList();
+    public Page<ParkingTickectResponse> getParkings(int page, int size, String q, Status status, String filterDate) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "entryTime"));
+        
+        // Handle empty strings as null for the query
+        String searchQuery = (q != null && !q.trim().isEmpty()) ? q.trim() : null;
+        String dateQuery = (filterDate != null && !filterDate.trim().isEmpty()) ? filterDate.trim() : null;
+
+        Page<ParkingTicket> tickets = parkingRepository.findAllWithFilters(searchQuery, status, dateQuery, pageable);
+        return tickets.map(ParkingTicketMapper::toDTO);
     }
 
     @Override
@@ -49,6 +58,10 @@ public class ParkingServiceImpl implements ParkingService {
         long currentOccupancy = parkingRepository.countByStatus(Status.PENDING);
         if (currentOccupancy >= TOTAL_CAPACITY) {
             throw new RuntimeException("Parking is full. Current capacity: " + currentOccupancy + "/" + TOTAL_CAPACITY);
+        }
+
+        if (parkingRepository.existsByVehicleNumberAndStatus(request.getVehicleNumber(), Status.PENDING)) {
+            throw new RuntimeException("Vehicle " + request.getVehicleNumber() + " is already parked and hasn't exited yet.");
         }
 
         ParkingTicket ticket = ParkingTicketMapper.toEntity(request);
@@ -59,19 +72,7 @@ public class ParkingServiceImpl implements ParkingService {
         return ParkingTicketMapper.toDTO(parkingRepository.save(ticket));
     }
 
-    @Override
-    public ParkingTickectResponse updateParking(Long id, ParkingTicketRequest request) {
-        ParkingTicket ticket = parkingRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Parking not found"));
-        ticket.setVehicleNumber(request.getVehicleNumber());
-        ticket.setVehicleType(request.getVehicleType());
-        return ParkingTicketMapper.toDTO(parkingRepository.save(ticket));
-    }
 
-    @Override
-    public void deleteParking(Long id) {
-        parkingRepository.deleteById(id);
-    }
 
     @Override
     public ParkingTickectResponse exitParking(QrDTo qr) {
@@ -86,17 +87,13 @@ public class ParkingServiceImpl implements ParkingService {
 
 
         long minutes = Duration.between(ticket.getEntryTime(), ticket.getExitTime()).toMinutes();
-        if (minutes == 0) minutes = 1; // Minimum 1 minute charge
 
-        double ratePerHour = getRateByVehicleType(ticket.getVehicleType());
-        double fee = (minutes / 60.0) * ratePerHour;
-        
-        // Round to 2 decimal places
-        fee = Math.round(fee * 100.0) / 100.0;
-        
-        // Minimum fee of 10.0 if more than 5 minutes
-        if (minutes > 5 && fee < 10.0) {
-            fee = 0.0;
+        double fee = 0.0;
+        if (minutes > 30) {
+            double ratePerHour = getRateByVehicleType(ticket.getVehicleType());
+            long hours = (long) Math.ceil(minutes / 60.0);
+            if (hours == 0) hours = 1;
+            fee = hours * ratePerHour;
         }
 
         ticket.setParkingFees(fee);
@@ -107,9 +104,9 @@ public class ParkingServiceImpl implements ParkingService {
 
     private double getRateByVehicleType(VehicleType type) {
         return switch (type) {
-            case BIKE -> 20.0;
-            case CAR -> 50.0;
-            default -> 50.0;
+            case BIKE -> 300.0;
+            case CAR -> 500.0;
+            default -> 500.0;
         };
     }
 

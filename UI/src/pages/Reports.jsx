@@ -66,7 +66,7 @@ export default function Reports() {
                     fontSize={12} 
                     tickLine={false} 
                     axisLine={false}
-                    tickFormatter={(val) => `$${val}`}
+                    tickFormatter={(val) => `${val} MMK`}
                   />
                   <Tooltip 
                     cursor={{ fill: '#ffffff05' }}
@@ -105,7 +105,7 @@ export default function Reports() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-lg font-bold text-app-neon">${item.revenue.toFixed(2)}</p>
+                    <p className="text-lg font-bold text-app-neon">{(item.revenue).toLocaleString()} MMK</p>
                   </div>
                 </div>
               </div>
@@ -162,9 +162,9 @@ export default function Reports() {
                     </div>
                   </td>
                   <td className="py-5 text-center text-slate-400 font-mono">{item.count}</td>
-                  <td className="py-5 text-center text-slate-400 font-mono">${(item.revenue / (item.count || 1)).toFixed(2)}</td>
+                  <td className="py-5 text-center text-slate-400 font-mono">{Math.round(item.revenue / (item.count || 1)).toLocaleString()} MMK</td>
                   <td className="py-5 pr-4 text-right">
-                    <span className="text-white font-bold">${item.revenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                    <span className="text-white font-bold">{item.revenue.toLocaleString()} MMK</span>
                   </td>
                 </tr>
               ))}

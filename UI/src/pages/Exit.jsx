@@ -2,16 +2,20 @@ import React, { useState } from "react";
 import { toast } from "sonner";
 import { exitByQr, getApiErrorMessage } from "../api";
 
-const formatDateTime = (value) => value ? new Date(value).toLocaleString() : "-";
-const formatFee = (value) => (value === null || value === undefined ? "-" : `$${Number(value).toFixed(2)}`);
+
+const formatFee = (value) => (value === null || value === undefined ? "-" : `${Number(value).toLocaleString()} MMK`);
 
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { exitByQr, getApiErrorMessage } from "../api";
 
-const formatDateTime = (value) => value ? new Date(value).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : "-";
-const formatFee = (value) => (value === null || value === undefined ? "-" : `$${Number(value).toFixed(2)}`);
+const formatDateTime = (value) => {
+  if (!value) return "-";
+  const d = new Date(value);
+  return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+const formatFee = (value) => (value === null || value === undefined ? "-" : `${Number(value).toLocaleString()} MMK`);
 
 export default function Exit() {
   const [qrCode, setQrCode] = useState("");

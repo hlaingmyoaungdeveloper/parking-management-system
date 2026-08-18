@@ -4,6 +4,12 @@ import { toast } from "sonner";
 import { createEntry, getApiErrorMessage, getQrImageUrl } from "../api";
 import { Link } from "react-router-dom";
 
+const formatDateTime = (value) => {
+  if (!value) return "-";
+  const d = new Date(value);
+  return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
 export default function Entry() {
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [vehicleType, setVehicleType] = useState("CAR");
@@ -152,7 +158,7 @@ export default function Entry() {
                     </div>
                     <div className="flex justify-between items-center py-3 border-b border-slate-800/50">
                       <span className="text-sm text-slate-400">Entry Time</span>
-                      <span className="text-sm font-medium text-slate-200">{new Date(created.entryTime).toLocaleString()}</span>
+                      <span className="text-sm font-medium text-slate-200">{formatDateTime(created.entryTime)}</span>
                     </div>
                   </div>
 

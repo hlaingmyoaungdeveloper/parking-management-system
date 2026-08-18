@@ -4,6 +4,12 @@ import { Area, AreaChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAx
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 
+const formatDateTime = (value) => {
+  if (!value) return "-";
+  const d = new Date(value);
+  return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
 export default function Dashboard() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -57,7 +63,7 @@ export default function Dashboard() {
     .slice(0, 6);
   
   const chartData = rows.slice(-12).map((r, i) => ({ 
-    name: new Date(r.entryTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 
+    name: formatDateTime(r.entryTime), 
     revenue: r.parkingFees || 0 
   }));
 
@@ -137,7 +143,7 @@ export default function Dashboard() {
         />
         <StatCard 
           label="Total Revenue" 
-          value={`$${revenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} 
+          value={`${revenue.toLocaleString()} MMK`} 
           colorClass="bg-app-neon"
           icon={<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-app-neon"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>}
           subValue={`+${paid} Payments`}
@@ -174,7 +180,7 @@ export default function Dashboard() {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#1E293B" />
                 <XAxis dataKey="name" stroke="#475569" fontSize={11} tickLine={false} axisLine={false} dy={10} />
-                <YAxis stroke="#475569" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(val) => `$${val}`} />
+                <YAxis stroke="#475569" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(val) => `${val} MMK`} />
                 <Tooltip 
                   contentStyle={{ backgroundColor: '#121A2D', border: '1px solid #2DD4FF33', borderRadius: '12px' }}
                   itemStyle={{ color: '#2DD4FF' }}
@@ -227,7 +233,7 @@ export default function Dashboard() {
         </motion.div>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div className="grid gap-8 lg:grid-cols-1">
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -246,14 +252,14 @@ export default function Dashboard() {
                   </div>
                   <div>
                     <p className="font-bold text-white font-mono uppercase tracking-wider">{row.vehicleNumber}</p>
-                    <p className="text-xs text-slate-500">{new Date(row.entryTime).toLocaleTimeString()}</p>
+                    <p className="text-xs text-slate-500">{formatDateTime(row.entryTime)}</p>
                   </div>
                 </div>
                 <div className="text-right">
                   <p className={`text-xs font-bold px-2 py-1 rounded-lg inline-block ${row.status === 'PAID' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-orange-500/10 text-orange-500'}`}>
                     {row.status}
                   </p>
-                  <p className="text-sm font-bold text-white mt-1">${(row.parkingFees || 0).toFixed(2)}</p>
+                  <p className="text-sm font-bold text-white mt-1">{(row.parkingFees || 0).toLocaleString()} MMK</p>
                 </div>
               </div>
             ))}
@@ -263,44 +269,7 @@ export default function Dashboard() {
           </div>
         </motion.div>
 
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="glass rounded-[2rem] p-8"
-        >
-          <div className="mb-6">
-            <h3 className="text-xl font-bold text-white">Occupancy by Category</h3>
-            <p className="text-sm text-slate-400 mt-1">Real-time breakdown of vehicle types currently in lot</p>
-          </div>
-          <div className="h-[300px] w-full mt-4">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={filteredVehicleStats} layout="vertical" margin={{ left: 20, right: 30 }}>
-                <XAxis type="number" hide />
-                <YAxis dataKey="vehicleType" type="category" stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} />
-                <Tooltip 
-                  cursor={{ fill: '#ffffff05' }}
-                  contentStyle={{ backgroundColor: '#121A2D', border: '1px solid #2DD4FF33', borderRadius: '12px' }}
-                />
-                <Bar dataKey="count" radius={[0, 10, 10, 0]} barSize={35}>
-                  {filteredVehicleStats.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={['#2DD4FF', '#8B5CF6'][index % 2]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="grid grid-cols-2 gap-4 mt-6">
-            {filteredVehicleStats.map((item, idx) => (
-              <div key={idx} className="p-4 rounded-2xl bg-slate-900/40 border border-slate-800/50">
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">{item.vehicleType}</p>
-                <div className="flex items-baseline gap-2 mt-1">
-                  <span className="text-2xl font-bold text-white">{item.count}</span>
-                  <span className="text-xs text-slate-400">units</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </motion.div>
+
       </div>
     </div>
   );
