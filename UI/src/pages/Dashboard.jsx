@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { getAll, getDashboardStats } from "../api";
+import { getAll, getDashboardStats, getApiErrorMessage } from "../api";
 import { Area, AreaChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid, BarChart, Bar } from "recharts";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
+import { 
+  Car, CheckCircle2, DollarSign, Clock, TrendingUp, RotateCw, PlusCircle, QrCode, ArrowRight, LayoutGrid
+} from "lucide-react";
+import { toast } from "sonner";
 
 const formatDateTime = (value) => {
   if (!value) return "-";
@@ -13,32 +17,34 @@ const formatDateTime = (value) => {
 export default function Dashboard() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+
   const [stats, setStats] = useState({
     totalVehicles: 0,
     pendingVehicles: 0,
     exitedVehicles: 0,
     totalRevenue: 0,
-    totalCapacity: 0,
-    availableSpots: 0,
+    totalCapacity: 50,
+    availableSpots: 50,
     revenueByVehicleType: []
   });
 
   const loadDashboard = async () => {
     setLoading(true);
     try {
-      const [tickets, dashboardStats] = await Promise.all([getAll(), getDashboardStats()]);
-      setRows(Array.isArray(tickets) ? tickets : []);
+      const [tickets, dashboardStats] = await Promise.all([getAll({ size: 1000 }), getDashboardStats()]);
+      const ticketList = Array.isArray(tickets) ? tickets : (tickets?.content || []);
+      setRows(ticketList);
       setStats(dashboardStats || {
         totalVehicles: 0,
         pendingVehicles: 0,
         exitedVehicles: 0,
         totalRevenue: 0,
-        totalCapacity: 0,
-        availableSpots: 0,
+        totalCapacity: 50,
+        availableSpots: 50,
         revenueByVehicleType: []
       });
-    } catch (_) {
-      setRows([]);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Failed to load dashboard metrics"));
     } finally {
       setLoading(false);
     }
@@ -48,228 +54,243 @@ export default function Dashboard() {
     loadDashboard();
   }, []);
 
-  const pending = Number(stats.pendingVehicles || 0);
-  const total = Number(stats.totalVehicles || 0);
+  const pendingTickets = rows.filter(r => r.status === 'PENDING');
+  const capacity = Number(stats.totalCapacity || 50);
+  const pendingCount = Number(stats.pendingVehicles || pendingTickets.length);
+  const availableCount = Math.max(0, capacity - pendingCount);
   const revenue = Number(stats.totalRevenue || 0);
-  const capacity = Number(stats.totalCapacity || 0);
-  const available = Number(stats.availableSpots || 0);
-  const paid = Number(stats.exitedVehicles || 0);
+  const occupancyRate = capacity ? Math.round((pendingCount / capacity) * 100) : 0;
 
-  const occupancyRate = capacity ? Math.round((pending / capacity) * 100) : 0;
-  
-  const recentRows = [...rows]
-    .filter(r => r.vehicleType === 'CAR' || r.vehicleType === 'BIKE')
-    .reverse()
-    .slice(0, 6);
-  
-  const chartData = rows.slice(-12).map((r, i) => ({ 
+  const chartData = rows.slice(-12).map(r => ({ 
     name: formatDateTime(r.entryTime), 
     revenue: r.parkingFees || 0 
   }));
 
-  const pie = [
-    { name: "Occupied", value: pending, color: "#2DD4FF" },
-    { name: "Available", value: available, color: "#1E293B" }
+  const pieData = [
+    { name: "Occupied", value: pendingCount, color: "#2563eb" },
+    { name: "Available", value: availableCount, color: "#e2e8f0" }
   ];
 
-  const StatCard = ({ label, value, icon, colorClass, subValue }) => (
-    <motion.div 
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="glass group relative overflow-hidden rounded-3xl p-6 transition-all hover:border-app-neon/40 hover:shadow-[0_0_30px_rgba(45,212,255,0.15)]"
-    >
-      <div className={`absolute -right-4 -top-4 h-24 w-24 rounded-full opacity-10 blur-2xl ${colorClass}`} />
-      <div className="relative z-10">
-        <div className="mb-4 flex items-center justify-between">
-          <div className={`rounded-2xl p-3 bg-opacity-10 ${colorClass}`}>
-            {icon}
-          </div>
-          {subValue && (
-            <span className="text-xs font-medium text-slate-500 bg-slate-800/50 px-2 py-1 rounded-lg">
-              {subValue}
-            </span>
-          )}
-        </div>
-        <p className="text-sm font-medium text-slate-400">{label}</p>
-        <p className="mt-2 text-3xl font-bold tracking-tight text-white">{value}</p>
-      </div>
-    </motion.div>
-  );
-
-  const filteredVehicleStats = (stats.revenueByVehicleType || [])
-    .filter(item => item.vehicleType === 'CAR' || item.vehicleType === 'BIKE');
+  const vehicleTypeData = (stats.revenueByVehicleType || []).length > 0
+    ? stats.revenueByVehicleType.map(item => ({
+        type: item.vehicleType === 'CAR' ? 'Cars' : 'Motorcycles',
+        revenue: item.totalRevenue || 0,
+        count: item.totalCount || 0
+      }))
+    : [
+        { type: 'Cars', revenue: rows.filter(r => r.vehicleType === 'CAR').reduce((sum, r) => sum + (r.parkingFees || 0), 0), count: rows.filter(r => r.vehicleType === 'CAR').length },
+        { type: 'Motorcycles', revenue: rows.filter(r => r.vehicleType === 'BIKE').reduce((sum, r) => sum + (r.parkingFees || 0), 0), count: rows.filter(r => r.vehicleType === 'BIKE').length }
+      ];
 
   return (
-    <div className="space-y-8 max-w-[1600px] mx-auto pb-10">
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-6 pb-12">
+      {/* Header & Quick Action Bar */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-4xl font-extrabold tracking-tight text-white">Dashboard Overview</h1>
-          <p className="text-slate-400 mt-1">Unified control center for your parking facility</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Dashboard Overview</h1>
+          <p className="text-sm font-medium text-slate-500 mt-0.5">Unified facility control center and performance metrics</p>
         </div>
-        
-        <div className="flex flex-wrap items-center gap-4">
-          <Link to="/entry" className="flex items-center gap-2 rounded-2xl bg-emerald-500 px-6 py-3 text-sm font-bold text-white transition-all hover:bg-emerald-400 hover:scale-105 active:scale-95 shadow-lg shadow-emerald-500/20">
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Link 
+            to="/overview" 
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 text-xs font-bold transition-all"
+          >
+            <LayoutGrid size={15} />
+            Floor Map Overview
+          </Link>
+
+          <Link 
+            to="/entry" 
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition-all"
+          >
+            <PlusCircle size={15} />
             New Entry
           </Link>
-          <Link to="/scanner" className="flex items-center gap-2 rounded-2xl bg-app-neon px-6 py-3 text-sm font-bold text-black transition-all hover:scale-105 active:scale-95 shadow-lg shadow-app-neon/20">
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h18a2 2 0 0 1 2 2zM12 9v6M9 12h6"/></svg>
-            Process Exit
-          </Link>
+
           <button 
             onClick={loadDashboard}
             disabled={loading}
-            className="flex items-center gap-2 rounded-2xl bg-slate-800 px-5 py-3 text-sm font-bold text-white transition-all hover:bg-slate-700 active:scale-95"
+            className="p-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition-all shadow-xs"
+            title="Refresh Metrics"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={loading ? "animate-spin" : ""}><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+            <RotateCw size={16} className={loading ? "animate-spin text-blue-600" : ""} />
           </button>
         </div>
       </div>
 
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard 
-          label="Available Spots" 
-          value={available} 
-          colorClass="bg-emerald-500"
-          icon={<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-400"><path d="M19 13H5v-2h14v2z"/><path d="M12 5v14"/><circle cx="12" cy="12" r="10"/></svg>}
-          subValue={`${capacity} Total`}
-        />
-        <StatCard 
-          label="Occupied Spots" 
-          value={pending} 
-          colorClass="bg-orange-500"
-          icon={<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-orange-400"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2z"/><path d="M18 13l4-4"/><path d="M18 9l4 4"/></svg>}
-          subValue={`${occupancyRate}% Full`}
-        />
-        <StatCard 
-          label="Total Revenue" 
-          value={`${revenue.toLocaleString()} MMK`} 
-          colorClass="bg-app-neon"
-          icon={<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-app-neon"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>}
-          subValue={`+${paid} Payments`}
-        />
-        <StatCard 
-          label="Active Tickets" 
-          value={total} 
-          colorClass="bg-violet-500"
-          icon={<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-violet-400"><path d="M20 12V8H6a2 2 0 0 1-2-2c0-1.1.9-2 2-2h12v4"/><path d="M4 6v12c0 1.1.9 2 2 2h14v-4"/><rect x="14" y="11" width="8" height="2"/></svg>}
-          subValue="Life-to-date"
-        />
+      {/* Top 4 KPI Metric Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p className="text-xs font-semibold text-slate-500">Available Spots</p>
+            <p className="text-2xl font-extrabold text-slate-900 mt-1">{availableCount} <span className="text-xs text-slate-400 font-normal">/ {capacity}</span></p>
+            <p className="text-[11px] font-semibold text-emerald-600 mt-1">Ready for arrival</p>
+          </div>
+          <div className="h-12 w-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+            <CheckCircle2 size={24} />
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p className="text-xs font-semibold text-slate-500">Occupied Spots</p>
+            <p className="text-2xl font-extrabold text-slate-900 mt-1">{pendingCount} <span className="text-xs text-blue-600 font-bold">({occupancyRate}% Full)</span></p>
+            <p className="text-[11px] font-semibold text-blue-600 mt-1">Active parked vehicles</p>
+          </div>
+          <div className="h-12 w-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+            <Car size={24} />
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p className="text-xs font-semibold text-slate-500">Total Revenue</p>
+            <p className="text-2xl font-extrabold text-slate-900 mt-1">{revenue.toLocaleString()} <span className="text-xs text-slate-400 font-normal">MMK</span></p>
+            <p className="text-[11px] font-semibold text-amber-600 mt-1">+{stats.exitedVehicles} Completed exits</p>
+          </div>
+          <div className="h-12 w-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
+            <DollarSign size={24} />
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+          <div>
+            <p className="text-xs font-semibold text-slate-500">Total Records</p>
+            <p className="text-2xl font-extrabold text-slate-900 mt-1">{stats.totalVehicles} <span className="text-xs text-slate-400 font-normal">Tickets</span></p>
+            <p className="text-[11px] font-semibold text-purple-600 mt-1">Life-to-date entries</p>
+          </div>
+          <div className="h-12 w-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
+            <Clock size={24} />
+          </div>
+        </div>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-3">
-        <motion.div 
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="glass lg:col-span-2 rounded-[2rem] p-8"
-        >
-          <div className="mb-8 flex items-center justify-between">
+      {/* Main Charts Section */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Revenue Activity Area Chart */}
+        <div className="bg-white rounded-3xl border border-slate-200/80 p-6 lg:col-span-2 shadow-xs flex flex-col justify-between">
+          <div className="mb-6 flex items-center justify-between">
             <div>
-              <h3 className="text-xl font-bold text-white">Revenue Activity</h3>
-              <p className="text-sm text-slate-400">Transaction flow across the last 12 entries</p>
+              <h3 className="text-base font-extrabold text-slate-900">Revenue Activity Flow</h3>
+              <p className="text-xs text-slate-400 font-medium">Transaction revenue flow across recent tickets</p>
             </div>
+            <span className="text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-full">Real-time</span>
           </div>
-          <div className="h-[350px] w-full">
+          <div className="h-[280px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData}>
                 <defs>
                   <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#2DD4FF" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="#2DD4FF" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#2563eb" stopOpacity={0.3}/>
+                    <stop offset="95%" stopColor="#2563eb" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#1E293B" />
-                <XAxis dataKey="name" stroke="#475569" fontSize={11} tickLine={false} axisLine={false} dy={10} />
-                <YAxis stroke="#475569" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(val) => `${val} MMK`} />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#121A2D', border: '1px solid #2DD4FF33', borderRadius: '12px' }}
-                  itemStyle={{ color: '#2DD4FF' }}
-                />
-                <Area type="monotone" dataKey="revenue" stroke="#2DD4FF" strokeWidth={3} fillOpacity={1} fill="url(#colorRev)" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="name" stroke="#94a3b8" fontSize={10} tickLine={false} axisLine={false} dy={5} />
+                <YAxis stroke="#94a3b8" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(v) => `${v} MMK`} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }} />
+                <Area type="monotone" dataKey="revenue" stroke="#2563eb" strokeWidth={3} fillOpacity={1} fill="url(#colorRev)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
-        </motion.div>
+        </div>
 
-        <motion.div 
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="glass rounded-[2rem] p-8 flex flex-col"
-        >
-          <h3 className="text-xl font-bold text-white mb-2">Space Utilization</h3>
-          <p className="text-sm text-slate-400 mb-8">Capacity vs Available spots</p>
-          <div className="relative flex-1 flex items-center justify-center">
+        {/* Space Utilization Pie */}
+        <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs flex flex-col justify-between">
+          <div>
+            <h3 className="text-base font-extrabold text-slate-900">Facility Capacity Rate</h3>
+            <p className="text-xs text-slate-400 font-medium">Occupied vs Available capacity</p>
+          </div>
+          <div className="relative h-[200px] my-2 flex items-center justify-center">
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10">
-              <p className="text-5xl font-extrabold text-white">{occupancyRate}%</p>
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500 mt-1">Occupancy</p>
+              <p className="text-3xl font-extrabold text-slate-900">{occupancyRate}%</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Occupancy</p>
             </div>
-            <div className="h-[280px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={pie} dataKey="value" innerRadius={85} outerRadius={115} paddingAngle={10} stroke="none">
-                    {pie.map((p, i) => <Cell key={i} fill={p.color} />)}
-                  </Pie>
-                  <Tooltip contentStyle={{ backgroundColor: '#121A2D', border: '1px solid #2DD4FF33', borderRadius: '12px' }} />
-                </PieChart>
-              </ResponsiveContainer>
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={pieData} dataKey="value" innerRadius={60} outerRadius={85} paddingAngle={6} stroke="none">
+                  {pieData.map((p, i) => <Cell key={i} fill={p.color} />)}
+                </Pie>
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="space-y-2 pt-2">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+              <div className="flex items-center gap-2">
+                <div className="h-2.5 w-2.5 rounded-full bg-blue-600" />
+                <span className="font-semibold text-slate-700">Occupied</span>
+              </div>
+              <span className="font-extrabold text-slate-900">{pendingCount} Spots</span>
+            </div>
+            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+              <div className="flex items-center gap-2">
+                <div className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                <span className="font-semibold text-slate-700">Available</span>
+              </div>
+              <span className="font-extrabold text-slate-900">{availableCount} Spots</span>
             </div>
           </div>
-          <div className="mt-8 space-y-4">
-            <div className="flex items-center justify-between p-4 rounded-2xl bg-slate-900/40 border border-slate-800/50">
-              <div className="flex items-center gap-3">
-                <div className="h-3 w-3 rounded-full bg-app-neon shadow-[0_0_10px_#2DD4FF]" />
-                <span className="text-sm font-bold text-slate-300">Occupied</span>
-              </div>
-              <span className="text-lg font-bold text-white">{pending}</span>
-            </div>
-            <div className="flex items-center justify-between p-4 rounded-2xl bg-slate-900/40 border border-slate-800/50">
-              <div className="flex items-center gap-3">
-                <div className="h-3 w-3 rounded-full bg-slate-700" />
-                <span className="text-sm font-bold text-slate-300">Available</span>
-              </div>
-              <span className="text-lg font-bold text-white">{available}</span>
-            </div>
-          </div>
-        </motion.div>
+        </div>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-1">
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="glass rounded-[2rem] p-8"
-        >
-          <div className="mb-6 flex items-center justify-between">
-            <h3 className="text-xl font-bold text-white">Recent Activity</h3>
-            <Link to="/tickets" className="text-xs font-bold text-app-neon hover:underline">View All History</Link>
+      {/* Bottom Section: Vehicle Type Breakdown & Recent Activity List */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Category Breakdown Bar Chart */}
+        <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs">
+          <h3 className="text-base font-extrabold text-slate-900 mb-1">Vehicle Category Stats</h3>
+          <p className="text-xs text-slate-400 font-medium mb-6">Revenue and volume by vehicle category</p>
+
+          <div className="h-[220px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={vehicleTypeData}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="type" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis stroke="#94a3b8" fontSize={10} tickLine={false} axisLine={false} />
+                <Tooltip contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px' }} />
+                <Bar dataKey="revenue" fill="#2563eb" radius={[8, 8, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-          <div className="space-y-4">
-            {recentRows.map((row, idx) => (
-              <div key={row.id} className="group flex items-center justify-between p-4 rounded-2xl bg-slate-900/30 border border-slate-800/30 transition-all hover:bg-slate-800/50">
-                <div className="flex items-center gap-4">
-                  <div className={`h-12 w-12 rounded-xl flex items-center justify-center text-xl bg-opacity-10 ${row.status === 'PAID' ? 'bg-emerald-500 text-emerald-400' : 'bg-orange-500 text-orange-400'}`}>
+        </div>
+
+        {/* Recent Activity Table */}
+        <div className="bg-white rounded-3xl border border-slate-200/80 p-6 lg:col-span-2 shadow-xs">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900">Recent Parking Activity</h3>
+              <p className="text-xs text-slate-400 font-medium">Latest vehicle entries and exits</p>
+            </div>
+            <Link to="/tickets" className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1">
+              View All History <ArrowRight size={12} />
+            </Link>
+          </div>
+
+          <div className="divide-y divide-slate-100">
+            {rows.slice(0, 6).map(row => (
+              <div key={row.id} className="py-3 flex items-center justify-between hover:bg-slate-50/80 px-2 rounded-xl transition-colors">
+                <div className="flex items-center gap-3">
+                  <div className={`h-9 w-9 rounded-xl flex items-center justify-center font-bold text-sm ${row.status === 'PAID' ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>
                     {row.vehicleType === 'CAR' ? '🚗' : '🏍️'}
                   </div>
                   <div>
-                    <p className="font-bold text-white font-mono uppercase tracking-wider">{row.vehicleNumber}</p>
-                    <p className="text-xs text-slate-500">{formatDateTime(row.entryTime)}</p>
+                    <p className="font-extrabold text-slate-900 text-xs font-mono">{row.vehicleNumber}</p>
+                    <p className="text-[10px] text-slate-400 font-medium">Entry: {formatDateTime(row.entryTime)}</p>
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className={`text-xs font-bold px-2 py-1 rounded-lg inline-block ${row.status === 'PAID' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-orange-500/10 text-orange-500'}`}>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${row.status === 'PAID' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
                     {row.status}
-                  </p>
-                  <p className="text-sm font-bold text-white mt-1">{(row.parkingFees || 0).toLocaleString()} MMK</p>
+                  </span>
+                  <p className="text-xs font-bold text-slate-900 mt-0.5">{(row.parkingFees || 0).toLocaleString()} MMK</p>
                 </div>
               </div>
             ))}
-            {recentRows.length === 0 && (
-              <div className="text-center py-10 text-slate-500">No recent activity</div>
+            {rows.length === 0 && (
+              <p className="text-center py-8 text-xs text-slate-400">No parking activity recorded yet.</p>
             )}
           </div>
-        </motion.div>
-
-
+        </div>
       </div>
     </div>
   );

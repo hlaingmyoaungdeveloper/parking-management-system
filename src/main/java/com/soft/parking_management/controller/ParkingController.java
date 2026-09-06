@@ -63,7 +63,11 @@ public class ParkingController {
                 .body(ApiResponse.success(created, "Vehicle entered parking successfully"));
     }
 
-
+    @org.springframework.web.bind.annotation.PutMapping("/exit")
+    public ResponseEntity<ApiResponse<ParkingTickectResponse>> exitParking(@RequestBody com.soft.parking_management.dto.request.QrDTo qr) {
+        ParkingTickectResponse ticket = parkingService.exitParking(qr);
+        return ResponseEntity.ok(ApiResponse.success(ticket, "Vehicle exited parking successfully"));
+    }
 
     @GetMapping(value = "/qr/{ticketId}", produces = MediaType.IMAGE_PNG_VALUE)
     public ResponseEntity<byte[]> getQRCode(@PathVariable Long ticketId) {
